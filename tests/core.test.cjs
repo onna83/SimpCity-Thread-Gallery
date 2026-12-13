@@ -121,8 +121,8 @@ test('the stylesheet literal carries no stray template delimiters', () => {
 test('canonical metadata preserves the installed script identity', () => {
   assert.equal(metadataValue('name'), 'SimpCity Thread Gallery Timeline');
   assert.equal(metadataValue('namespace'), 'local.simpcity.gallery.timeline');
-  assert.equal(metadataValue('version'), '1.1.0');
-  assert.match(source, /const APP_VERSION = '1\.1\.0'/);
+  assert.equal(metadataValue('version'), '1.1.2');
+  assert.match(source, /const APP_VERSION = '1\.1\.2'/);
   assert.equal(metadataValue('license'), 'MIT');
   assert.equal(metadataValue('match'), 'https://simpcity.cr/threads/*');
   assert.equal(metadataValue('run-at'), 'document-idle');
@@ -862,6 +862,68 @@ test('interface polish retains responsive, native, and launcher safeguards', () 
   assert.match(source, /\.scg-download-jobs\{max-height:30vh\}/);
   assert.match(source, /#scg-tl-launch\{[\s\S]*?min-height:66px/);
   assert.match(source, /\.scg-lightbox \[data-tooltip\]:after\{max-width:170px\}/);
+});
+
+test('viewer double-click toggles original size and fit, retaining image pointer capture', () => {
+  const state = { viewerZoom: 1, viewerPanX: 0, viewerPanY: 0 };
+  let width = 375.375;
+  let capturedPointer = null;
+  let prevented = 0;
+  const image = {
+    naturalWidth: 6000,
+    classList: { add() {}, remove() {} },
+    setPointerCapture: id => { capturedPointer = id; },
+  };
+  const stage = { addEventListener() {} };
+  const { bindViewerImageInteractions, setViewerZoom } = evaluateSlice(
+    'function viewerOriginalZoom(', 'function bindViewerVideoLifecycle(',
+    ['bindViewerImageInteractions', 'setViewerZoom'], {
+      state, APP_ID: 'test',
+      document: { querySelector: () => image },
+      getComputedStyle: () => ({ width: `${width}px` }),
+      updateViewerTransform() {}, requestAnimationFrame: fn => fn(),
+    },
+  );
+  bindViewerImageInteractions(image, stage);
+  const doubleClick = () => image.ondblclick({ preventDefault() { prevented++; } });
+  stage.onpointerdown({ button: 0, target: image, clientX: 10, clientY: 20, pointerId: 7, pointerType: 'mouse' });
+  assert.equal(capturedPointer, 7, 'capture stays on the image so native double-clicks reach it');
+  stage.onpointerup({ clientX: 10, clientY: 20 });
+
+  doubleClick();
+  assert.ok(Math.abs(width * state.viewerZoom - image.naturalWidth) < 0.000001,
+    'original size is exact even for fractional fit widths and zoom above 6x');
+  stage.onpointerdown({ button: 0, target: image, clientX: 10, clientY: 20, pointerId: 8, pointerType: 'mouse' });
+  stage.onpointermove({ clientX: 80, clientY: 110 });
+  stage.onpointerup({ clientX: 80, clientY: 110 });
+  assert.equal(state.viewerPanX, 70);
+  assert.equal(state.viewerPanY, 90);
+  doubleClick();
+  assert.deepEqual(state, { viewerZoom: 1, viewerPanX: 0, viewerPanY: 0 });
+
+  width = 1200;
+  image.naturalWidth = 2400;
+  doubleClick();
+  assert.equal(state.viewerZoom, 2, 'a changed layout uses its current fit width');
+  doubleClick();
+  setViewerZoom(1.25);
+  doubleClick();
+  assert.equal(state.viewerZoom, 1, 'double-click also fits an image zoomed with other controls');
+
+  image.naturalWidth = 1200;
+  doubleClick();
+  assert.equal(state.viewerZoom, 1, 'an image already at original size is not enlarged');
+  image.naturalWidth = 0;
+  doubleClick();
+  assert.equal(state.viewerZoom, 1, 'unloaded images do not receive an invalid scale');
+  image.naturalWidth = 2400;
+  width = 0;
+  doubleClick();
+  assert.equal(state.viewerZoom, 1, 'hidden images do not receive an infinite scale');
+  width = 1200;
+  setViewerZoom(100);
+  assert.equal(state.viewerZoom, 6, 'the regular zoom cap remains for smaller images');
+  assert.equal(prevented, 8);
 });
 
 test('viewer loader and translucent chrome have resilient motion states', () => {
@@ -2296,6 +2358,106 @@ test('restoring a large backup reaches other tabs in full', () => {
   const b = loadHistoryPersistence(store, tabB);
   b.reloadDownloadHistory();
   assert.equal(Object.keys(tabB.downloadHistory).length, 400);
+});
+
+function downloadRequestHarness(reply, native = false) {
+  const requests = [];
+  const state = { activeDownloadRequests: new Set(), downloading: false, cancelDownload: false };
+  const context = {
+    Blob, TextDecoder, Uint8Array, DOMException, state,
+    location: new URL('https://simpcity.cr/threads/example.1/'),
+  };
+  if (native) {
+    context.fetch = async (url, options) => {
+      requests.push({ url, ...plain(options) });
+      return reply(requests.at(-1), requests.length);
+    };
+  } else {
+    context.GM_xmlhttpRequest = options => {
+      requests.push({ url: options.url, headers: plain(options.headers) });
+      queueMicrotask(() => {
+        const response = reply(requests.at(-1), requests.length);
+        if (response === 'abort') options.onabort();
+        else options.onload(response);
+      });
+      return { abort() {} };
+    };
+  }
+  return {
+    ...evaluateSlice('function fetchMediaBlob(', 'async function fetchZipEntry(', ['fetchValidatedMedia'], context),
+    requests, state,
+  };
+}
+
+const downloadJpeg = () => new Blob([Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10])], { type: 'image/jpeg' });
+
+test('image downloads send the thread referrer and retry a 403 once with the host viewer', async () => {
+  const image = { type: 'image', originalLink: 'https://goonbox.cr/img/example', postUrl: 'https://simpcity.cr/threads/example.1/post-2' };
+  const resolution = { url: 'https://cdn.example.test/original.jpg', status: 'confirmed', method: 'goonbox-api' };
+  const h = downloadRequestHarness(request => ({
+    status: request.headers.Referer === image.originalLink ? 200 : 403,
+    response: downloadJpeg(),
+  }));
+  const progress = [];
+  const validation = await h.fetchValidatedMedia(image, resolution, (...values) => progress.push(values));
+  assert.equal(validation.verified, true);
+  assert.equal(validation.method, 'goonbox-api+byte-signature:jpeg');
+  assert.deepEqual(h.requests.map(request => request.headers.Referer), [image.postUrl, image.originalLink]);
+  assert.ok(h.requests.every(request => request.url === resolution.url), 'retry must fetch the original, never a thumbnail');
+  assert.deepEqual(progress[0], [0, 0], 'retry resets transfer progress');
+  assert.equal(h.state.activeDownloadRequests.size, 0);
+  assert.equal(resolution.headers, undefined, 'request headers must not alter cached resolution data');
+
+  const success = downloadRequestHarness(() => ({ status: 200, response: downloadJpeg() }));
+  await success.fetchValidatedMedia(image, resolution);
+  assert.equal(success.requests.length, 1, 'successful downloads need no extra request');
+});
+
+test('download retries are bounded and preserve explicit video and image host headers', async () => {
+  const image = { type: 'image', originalLink: 'https://cdn.example.test/original.jpg' };
+  const resolution = { url: image.originalLink, status: 'confirmed' };
+  const denied = downloadRequestHarness(() => ({ status: 403 }));
+  await assert.rejects(denied.fetchValidatedMedia(image, resolution), /HTTP 403/);
+  assert.equal(denied.requests.length, 2);
+  assert.equal(denied.requests[1].headers.Referer, 'https://cdn.example.test/');
+  assert.equal(denied.state.activeDownloadRequests.size, 0);
+
+  for (const type of ['image', 'video']) {
+    const headers = { referer: 'https://turbo.cr/embed/example', Accept: '*/*' };
+    const explicit = downloadRequestHarness(() => ({ status: 403 }));
+    await assert.rejects(explicit.fetchValidatedMedia({ ...image, type }, { ...resolution, headers }), /HTTP 403/);
+    assert.equal(explicit.requests.length, 1);
+    assert.deepEqual(explicit.requests[0].headers, headers);
+  }
+  for (const response of [{ status: 404 }, { status: 500 }, 'abort', { status: 200, response: new Blob(['<html>denied</html>']) }]) {
+    const h = downloadRequestHarness(() => response);
+    await assert.rejects(h.fetchValidatedMedia(image, resolution));
+    assert.equal(h.requests.length, 1, 'other failures and invalid bodies must not trigger a referrer retry');
+    assert.equal(h.state.activeDownloadRequests.size, 0);
+  }
+  const canceled = downloadRequestHarness(() => ({ status: 403 }));
+  canceled.state.downloading = true;
+  canceled.state.cancelDownload = true;
+  await assert.rejects(canceled.fetchValidatedMedia(image, resolution), /HTTP 403/);
+  assert.equal(canceled.requests.length, 1, 'canceling a ZIP prevents a retry');
+});
+
+test('native download fetch maps the thread referrer to browser options', async () => {
+  const h = downloadRequestHarness(() => ({
+    ok: true, headers: { get: () => null }, blob: async () => downloadJpeg(),
+  }), true);
+  await h.fetchValidatedMedia({ type: 'image' }, { url: 'https://cdn.example.test/original.jpg', status: 'confirmed' });
+  assert.equal(h.requests[0].referrer, 'https://simpcity.cr/threads/example.1/');
+  assert.equal(h.requests[0].referrerPolicy, 'strict-origin-when-cross-origin');
+  assert.deepEqual(h.requests[0].headers, {});
+  assert.equal(h.requests[0].credentials, 'omit');
+
+  await h.fetchValidatedMedia({ type: 'image' }, {
+    url: 'https://simpcity.cr/attachments/example.jpg', headers: { Referer: 'https://goonbox.cr/img/example' },
+  });
+  assert.equal(h.requests[1].referrer, undefined, 'native fetch cannot impersonate a foreign page');
+  assert.equal(h.requests[1].credentials, 'include', 'same-origin attachments retain the forum session');
+  assert.deepEqual(h.requests[1].headers, {});
 });
 
 test('byte validation rejects error bodies and lets ambiguous hosts be decided by the bytes', async () => {

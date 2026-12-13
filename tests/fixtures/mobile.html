@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Mobile gallery · synthetic thread</title>
+  <style>body{margin:0;background:#15191f;color:#eee;font:16px system-ui}h1{font-size:24px}article{padding:12px}article img{width:80px}a{color:#8fb8ff}</style>
+  <script>
+    window.fixtureErrors = [];
+    addEventListener('error', event => fixtureErrors.push(event.message));
+    addEventListener('unhandledrejection', event => fixtureErrors.push(String(event.reason)));
+    const store = new Map();
+    window.GM_getValue = key => store.get(key);
+    window.GM_setValue = (key, value) => store.set(key, value);
+    window.GM_deleteValue = key => store.delete(key);
+  </script>
+</head>
+<body>
+  <h1 class="p-title-value">Weekend shapes & color studies — a very long synthetic thread title</h1>
+  <nav class="pageNav-main"><a href="/threads/mobile.1">1</a> <a href="/threads/mobile.1/page-2">2</a> <a href="/threads/mobile.1/page-3">3</a></nav>
+  <article class="message" id="post-1" data-content="post-1">
+    <a class="message-name">Studio Notebook</a>
+    <div class="message-attribution-main"><a href="#post-1">Today</a><time datetime="2026-11-07T10:00:00Z"></time></div>
+    <div class="message-attribution-opposite"><a href="#post-1">#1</a></div>
+    <div class="message-body"><div class="bbWrapper" id="fixture-media"><p>A collection of abstract, locally generated color studies for testing the mobile gallery.</p><a href="https://example.test/a-very-long-external-link-for-testing-card-width-and-wrapping">Reference notes for this collection</a></div></div>
+  </article>
+  <script>
+    for (let index = 0; index < 44; index++) {
+      const link = document.createElement('a');
+      link.href = `/image.png?id=${index}`;
+      link.innerHTML = `<img src="/image.png?id=${index}" alt="Color study ${String(index + 1).padStart(2, '0')}" width="4000" height="3000">`;
+      document.getElementById('fixture-media').appendChild(link);
+    }
+  </script>
+  <script src="/mobile.user.js"></script>
+  <script>
+    const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const frame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const waitFor = async predicate => { for (let n = 0; n < 100; n++) { if (predicate()) return; await delay(40); } throw Error('UI did not settle'); };
+    if (new URLSearchParams(location.search).has('test')) (async () => {
+      let checks = 0;
+      const check = (condition, message) => { checks++; if (!condition) throw Error(message); };
+      const app = document.getElementById('sc-thread-gallery-mobile');
+      const $ = selector => app.querySelector(selector);
+      const click = async selector => { const node = $(selector); if (!node) throw Error('Missing ' + selector); node.click(); await frame(); };
+      const bounds = node => node.getBoundingClientRect();
+      const horizontalFit = (root, message) => {
+        check(root.scrollWidth <= root.clientWidth + 1, message + ' content overflows horizontally');
+        const rect = bounds(root);
+        check(rect.left >= -1 && rect.right <= innerWidth + 1, message + ' leaves the viewport');
+      };
+      try {
+        document.getElementById('scg-mobile-launch').click(); await frame();
+        await waitFor(() => $('.scg-card'));
+        check(app.dataset.layout === 'grid', 'two-column grid is the default');
+        check(document.activeElement !== $('[data-search]'), 'opening must not summon the keyboard');
+        horizontalFit(app, 'Gallery');
+        check(Math.abs(bounds(app).height - visualViewport.height) < 2, 'gallery follows visual viewport height');
+        check(bounds($('.scg-scroll')).height > innerHeight * .38, 'controls leave enough room for browsing');
+        const cards = [...app.querySelectorAll('.scg-card')];
+        check(cards.length === 40, 'the phone render is limited to 40 cards');
+        check(bounds(cards[1]).left > bounds(cards[0]).left + 20, 'two cards share the first row');
+        check(Math.abs(bounds(cards[0]).top - bounds(cards[1]).top) < 1, 'first row aligns');
+        check(bounds($('.scg-mobile-nav')).bottom <= innerHeight + 1, 'bottom navigation stays on screen');
+        check(bounds($('.scg-activitybar')).bottom <= bounds($('.scg-mobile-nav')).top + 1, 'dock does not overlap navigation');
+        for (const node of app.querySelectorAll('.scg-header button, .scg-filters button, .scg-mobile-nav button, .scg-view-pagination button')) {
+          const rect = bounds(node);
+          if (rect.width && rect.height) check(rect.width >= 43 && rect.height >= 43, 'visible controls provide 44px touch targets');
+        }
+
+        await click('[data-mobile-open="sources"]');
+        check(!$('.scg-mobile-sheets').hidden, 'Sources opens a sheet');
+        check($('.scg-stage').inert, 'the background is inert while a sheet is open');
+        horizontalFit($('.scg-mobile-sheet'), 'Sources sheet');
+        horizontalFit($('.scg-scan-actions'), 'Sources controls');
+        check(parseFloat(getComputedStyle($('[data-scan-range="start"]')).fontSize) >= 16, 'form text is readable without browser auto-zoom');
+        $('[data-source-page]').value = '2';
+        await click('[data-action="load-source-page"]');
+        await waitFor(() => $('[data-thread-meta]').textContent.includes('Page 2'));
+        check($('.scg-mobile-sheets').hidden, 'choosing a source closes its sheet');
+        check($('.scg-card') !== null, 'selected-page scanning still renders cards');
+        await click('[data-mobile-open="sources"]');
+        await click('[data-action="page"]');
+        check(!$('.scg-stage').inert, 'closing returns interaction to the gallery');
+
+        await click('[data-mobile-open="filters"]');
+        horizontalFit($('.scg-mobile-sheet'), 'Filters sheet');
+        horizontalFit($('.scg-refinebar'), 'Filter controls');
+        const columns = $('[data-mobile-columns]');
+        columns.value = '1'; columns.dispatchEvent(new Event('change')); await frame();
+        check(app.dataset.mobileColumns === '1', 'a single column is available');
+        check(JSON.parse(GM_getValue('sc-thread-gallery-mobile-settings-v1')).mobileColumns === 1, 'column choice persists with exportable mobile preferences');
+        columns.value = '2'; columns.dispatchEvent(new Event('change')); await frame();
+        await click('.scg-mobile-sheet [data-mobile-dismiss]');
+
+        await click('[data-mobile-settings]');
+        check($('.scg-settings-panel').classList.contains('open'), 'Settings opens from the bottom bar');
+        horizontalFit($('.scg-settings-dialog'), 'Settings dialog');
+        horizontalFit($('.scg-settings-body'), 'Settings body');
+        const theme = $('[data-setting-theme]');
+        theme.value = 'light'; theme.dispatchEvent(new Event('change')); await frame();
+        check(app.dataset.theme === 'light', 'light theme still works');
+        theme.value = 'dark'; theme.dispatchEvent(new Event('change')); await frame();
+        await click('[data-action="close-settings"]');
+
+        await click('[data-action="view-next"]');
+        check(app.querySelectorAll('.scg-card').length < 40, 'result paging works');
+        await click('[data-action="view-prev"]');
+        await click('.scg-card [data-select]');
+        check(app.classList.contains('has-selection'), 'touch selection updates the dock');
+        horizontalFit($('.scg-selection-region'), 'Selection controls');
+        check(bounds($('.scg-scroll')).height > 100, 'selection keeps the canvas usable');
+        await click('.scg-card .scg-preview');
+        await waitFor(() => $('.scg-viewer-image')?.naturalWidth);
+        await frame();
+        const box = $('.scg-lightbox');
+        const image = $('.scg-viewer-image');
+        check(box.classList.contains('details-hidden'), 'details start closed on a phone');
+        horizontalFit($('.scg-viewer-topbar'), 'Viewer toolbar');
+        for (const node of box.querySelectorAll('.scg-viewer-tools button')) {
+          const rect = bounds(node);
+          check(rect.left >= 0 && rect.right <= innerWidth + 1, 'viewer tools stay inside the viewport');
+          check(rect.height >= 44 && rect.width >= 44, 'viewer tools have full touch targets');
+        }
+        image.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true })); await frame();
+        check(Math.abs(bounds(image).width - image.naturalWidth) < .1, 'double-click reaches original size');
+        image.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true })); await delay(200);
+        check(bounds(image).width <= bounds($('[data-viewer-stage]')).width, 'second double-click returns to fit');
+        await click('[data-viewer-info]');
+        check(!box.classList.contains('details-hidden'), 'media details can be opened');
+        await click('[data-mobile-close-details]');
+        check(box.classList.contains('details-hidden'), 'details have a touch close control');
+        await click('[data-viewer-close]');
+        check(!box.classList.contains('open'), 'viewer closes');
+
+        await click('.scg-close');
+        check(document.querySelector('meta[name="viewport"]').content === 'width=device-width,initial-scale=1', 'closing restores the page viewport');
+        check(document.documentElement.style.overflow === '', 'closing restores page scrolling');
+        document.getElementById('scg-mobile-launch').click(); await frame();
+        check(!$('.scg-stage').inert, 'reopening leaves the gallery interactive');
+        check(fixtureErrors.length === 0, 'no runtime errors: ' + fixtureErrors.join('; '));
+        window.mobileTestReport = { ok: true, checks, viewport: `${innerWidth}x${innerHeight}` };
+      } catch (error) { window.mobileTestReport = { ok: false, checks, error: error.message, errors: fixtureErrors }; }
+    })();
+  </script>
+</body>
+</html>

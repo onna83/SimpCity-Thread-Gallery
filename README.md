@@ -59,6 +59,38 @@ Because the script targets an adult-content forum, the GreasyFork network serves
 
 That listing serves the **stable** script from `main`. The timeline fork is not published — install it by pasting this branch's [SimpCity-Thread-Gallery-Timeline.user.js](SimpCity-Thread-Gallery-Timeline.user.js) into Tampermonkey directly.
 
+## Forum-page redesign
+
+[SimpCity-Forum-Redesign.user.js](SimpCity-Forum-Redesign.user.js) is a separate
+Tampermonkey script for `https://simpcity.cr/forums/*`. Paste it into a new script
+and save, then reload a forum's thread listing. It can run alongside the thread
+gallery because the two scripts match different page paths.
+
+The forum script adds larger thumbnail cards and a spacious list layout, three
+preview sizes, dark/light themes, a persistent blur toggle, page-local title and
+author search, unread filtering, and sorting by activity, replies or title.
+The control plate, SVG icons, typography, Darkroom/Daylight palettes, and six
+accent choices follow the Timeline gallery's design. Forum preferences are
+stored separately from the thread gallery's settings.
+Pinned threads stay separate. Native thread links, prefix filters, pagination,
+and forum controls retain their existing nodes and handlers. **Original view**
+restores the native order and display, and remembers that choice.
+
+Thumbnails use the forum's existing image/background-image URLs; enlarging a
+small source cannot add image detail. The script does not crawl threads or fetch
+larger originals. Search and sorting affect the currently loaded page; use the
+forum's own **Filters** for queries across pages. Display settings stay in
+userscript storage, with localStorage as a fallback.
+
+Open [tests/fixtures/forum.html](tests/fixtures/forum.html) locally for a synthetic
+preview with fictional text and abstract covers, or view the
+[preview screenshot](docs/forum-preview.png). Run browser checks with
+`node --test tests/forum.test.cjs`; Chrome/Edge is detected on Windows, or set
+`FORUM_TEST_BROWSER` to a Chromium executable. These checks cover desktop and
+phone widths, inline thumbnail sizing, search, unread state, sort restoration,
+native event handlers, and dynamically added/removed rows. Real forum CSS or
+template updates may still need compatibility adjustments.
+
 ## Media support
 
 The gallery understands direct images and videos, XenForo attachments, selected host-specific pages or embeds, and ordinary host links. Current host handling includes Goonbox, Pixhost, Imgbox, SimpCity image CDNs, Turbo, Bunkr single files, Pixeldrain single files, YouTube, Vimeo, Streamable, Redgifs, Dood-style hosts, and a small registry of generic video hosts. Album, list, and folder URLs remain ordinary host cards; the gallery does not request or expand their contents.
@@ -79,7 +111,11 @@ When filing a bug, remove thread titles, usernames, post URLs, media URLs, and a
 
 ## Phone support
 
-The controls, gallery layouts, selection dock, settings, and viewer have responsive phone styles and coarse-pointer targets. Full-thread scanning and large ZIP queues are still more demanding on a phone, so smaller page scans and ZIP parts are safer.
+[SimpCity-Thread-Gallery-Mobile.user.js](SimpCity-Thread-Gallery-Mobile.user.js) is a separate **Mobile v1.0.0** edition designed for the Galaxy S23 FE in Edge. It defaults to a two-column grid, 44px touch targets, bottom navigation, and scrollable sheets for source and filter controls. The lightbox supports double-tap original size/fit, pinch zoom, drag to pan, and swiping between images. The layout follows the visual viewport, keyboard, orientation, and safe-area insets.
+
+Install it as a new Tampermonkey script and enable **only the Mobile edition** on your phone. Its settings, cached indexes, selections, and download history are separate from Timeline. It retains the Timeline media resolvers, Posts view, themes, scanning, and verified downloads, with phone defaults of 40 cards per view, one simultaneous download, and 100 MB ZIP parts.
+
+See [mobile installation, controls, and development](docs/mobile.md) and the [synthetic phone preview](docs/mobile-preview.png). Browser checks use local synthetic media in Edge at portrait widths of 320, 360, 384, and 412px, plus 832 × 384 landscape; actual S23 FE hardware and the Android extension runtime still need device verification.
 
 ## Reporting issues
 
@@ -99,6 +135,8 @@ The project has no bundler, framework, runtime dependency, external font, or run
 ```powershell
 node --check SimpCity-Thread-Gallery-Timeline.user.js
 node --test tests/core.test.cjs tests/boot.test.cjs
+node scripts/build-mobile.cjs --check
+node --test tests/mobile.test.cjs
 node tests/bench.cjs
 ```
 

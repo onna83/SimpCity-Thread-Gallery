@@ -2,6 +2,24 @@
 
 This file records only history supported by the available source snapshots and project notes. Earlier releases did not have complete per-version release notes, so they are not reconstructed from guesswork.
 
+## Mobile 1.0.0 (unreleased)
+
+- Added a separate mobile userscript based on Timeline 1.1.1, with its own install identity, settings, selections, download history, and cached indexes.
+- Added a two-column phone grid, optional single-column browsing, 44px touch targets, readable form sizes, a thumb navigation bar, and scrollable bottom sheets for source and filter controls.
+- Added touch double-tap original-size/fit zoom, pinch zoom, panning, and swipe navigation in the image viewer. Viewer controls wrap to fit narrow screens and details have an explicit close button.
+- Added visual viewport and keyboard sizing, safe-area padding, and landscape layouts. Opening the gallery does not automatically focus search; closing restores the thread page's viewport.
+- Set mobile defaults to 40 cards per view, one simultaneous download, and 100 MB ZIP parts. The standalone file is generated from the shared Timeline core and mobile source files.
+- Added mobile build, gesture, browser layout, and real touch-input checks using synthetic media.
+
+## 1.1.2 (timeline fork — unreleased)
+
+- Fixed HTTP 403 image downloads from hotlink-protected hosts such as Goonbox by sending the thread referrer for media requests. Images rejected with 403 retry once using their host viewer page; explicit Bunkr and Turbo resolver headers remain intact.
+- Added download regression checks for referrers, bounded retries, cancellation, byte validation, and the browser-fetch fallback. The shared fix applies to individual downloads and ZIP entries and is included in the generated mobile script.
+
+## 1.1.1 (timeline fork — unreleased)
+
+- Double-clicking a lightbox image now toggles between fit and its original size, including originals larger than the usual 6× zoom limit. Fixed pointer capture preventing image double-clicks from reaching the viewer.
+
 ## 1.1.0 (timeline fork — unreleased)
 
 - Added a Posts tab, visible only with Group by reply enabled. Replies show sections in Text, Links, Images, Videos order, including embedded videos; empty sections are omitted and reply text is shown in full.

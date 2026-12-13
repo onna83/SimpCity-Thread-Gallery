@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SimpCity Thread Gallery Timeline
 // @namespace    local.simpcity.gallery.timeline
-// @version      1.1.0
+// @version      1.1.2
 // @description  Timeline fork of SimpCity Thread Gallery: cached thread indexes, virtualized browsing and verified downloads.
 // @license      MIT
 // @match        https://simpcity.cr/threads/*
@@ -22,7 +22,7 @@
   // The architecture is unchanged from the stable line; this fork reduces
   // rendering work and adds safer scanning, reply-level grouping and selection.
 
-  const APP_VERSION = '1.1.0';
+  const APP_VERSION = '1.1.2';
   const APP_ID = 'sc-thread-gallery-tl';
   const SETTINGS_KEY = 'sc-thread-gallery-timeline-settings-v1';
   const DOWNLOAD_HISTORY_KEY = 'sc-thread-gallery-timeline-download-history-v1';
@@ -2651,7 +2651,7 @@
     return `Gallery: ${keyLabel(keys.search)} search · ${keyLabel(keys.layout)} cycles layout · ${keyLabel(keys.selectAll)} selects this view · ` +
       'click a checkbox to select, shift-click to extend, ctrl-click to add · ' +
       `${keyLabel(keys.toggle)} opens or closes · Esc clears the selection, then closes. ` +
-      'Viewer: ← → navigate · wheel or + − zoom · 0 fit · I details · F fullscreen · Space play or pause · D download · S select.';
+      'Viewer: ← → navigate · double-click original size / fit · wheel or + − zoom · 0 fit · I details · F fullscreen · Space play or pause · D download · S select.';
   }
 
   function recordShortcut(button) {
@@ -3059,8 +3059,21 @@
     return new Promise((resolve, reject) => {
       if (typeof GM_xmlhttpRequest !== 'function') {
         const sameOrigin = (() => { try { return new URL(url).origin === location.origin; } catch { return false; } })();
-        fetch(url, { credentials: sameOrigin ? 'include' : 'omit', headers }).then(async response => {
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        // Fetch cannot set the forbidden Referer header or impersonate a
+        // foreign referrer. Use its referrer option only for this page's origin.
+        const entries = Object.entries(headers || {});
+        const referer = entries.find(([key]) => key.toLowerCase() === 'referer')?.[1];
+        let referrer;
+        try {
+          if (referer && new URL(referer).origin === location.origin) referrer = referer;
+        } catch { /* Leave the browser's default referrer in place. */ }
+        fetch(url, {
+          credentials: sameOrigin ? 'include' : 'omit',
+          headers: Object.fromEntries(entries.filter(([key]) => key.toLowerCase() !== 'referer')),
+          referrer,
+          referrerPolicy: 'strict-origin-when-cross-origin',
+        }).then(async response => {
+          if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status });
           const total = Number(response.headers.get('content-length') || 0);
           if (!response.body?.getReader) {
             const blob = await response.blob();
@@ -3093,7 +3106,7 @@
         onprogress: event => onProgress(Number(event?.loaded || 0), Number(event?.total || 0)),
         onload: response => {
           cleanup();
-          if (response.status < 200 || response.status >= 400) return reject(new Error(`HTTP ${response.status}`));
+          if (response.status < 200 || response.status >= 400) return reject(Object.assign(new Error(`HTTP ${response.status}`), { status: response.status }));
           const contentType = response.responseHeaders?.match(/^content-type:\s*([^;\r\n]+)/im)?.[1] || '';
           const blob = response.response instanceof Blob ? response.response : new Blob([response.response], { type: contentType });
           if (!blob.size) return reject(new Error('The media host returned an empty file'));
@@ -3160,7 +3173,31 @@
   async function fetchValidatedMedia(item, resolution, onProgress) {
     if (!resolution?.url) throw new Error('No media URL is available for validation');
     const expectedMediaType = resolution.mediaTypeUnknown ? '' : (item.type === 'image' ? 'image' : 'video');
-    const blob = await fetchMediaBlob(resolution.url, resolution.headers, onProgress);
+    const headers = { ...resolution.headers };
+    const explicitReferer = Object.keys(headers).some(key => key.toLowerCase() === 'referer');
+    // Image elements carry the thread's referrer; background userscript
+    // requests need it explicitly or hotlink-protected hosts can return 403.
+    if (!explicitReferer) headers.Referer = item.postUrl || item.pageUrl || location.href;
+    let blob;
+    try {
+      blob = await fetchMediaBlob(resolution.url, headers, onProgress);
+    } catch (error) {
+      // Some image hosts require their own viewer page as the referrer. Retry
+      // once with that context, preserving any resolver-supplied headers.
+      if (error?.status !== 403 || item.type !== 'image' || explicitReferer
+        || typeof GM_xmlhttpRequest !== 'function' || (state.downloading && state.cancelDownload)) throw error;
+      let fallbackReferer;
+      try {
+        const source = new URL(item.originalLink || resolution.url);
+        if (/^https?:$/.test(source.protocol)) {
+          source.hash = '';
+          fallbackReferer = source.href === resolution.url ? `${source.origin}/` : source.href;
+        }
+      } catch { /* No usable host-page context is available. */ }
+      if (!fallbackReferer || fallbackReferer === headers.Referer) throw error;
+      onProgress?.(0, 0);
+      blob = await fetchMediaBlob(resolution.url, { ...headers, Referer: fallbackReferer }, onProgress);
+    }
     const validation = await validateMediaBlob(blob, expectedMediaType);
     return {
       ...validation,
@@ -5104,9 +5141,17 @@
     box.querySelector('[data-viewer-zoom-out]')?.toggleAttribute('disabled', state.viewerZoom <= 1);
   }
 
+  function viewerOriginalZoom(image) {
+    if (!image?.naturalWidth) return 1;
+    // Computed width excludes the transform and retains fractional CSS pixels.
+    const width = parseFloat(getComputedStyle(image).width);
+    return width > 0 ? Math.max(1, image.naturalWidth / width) : 1;
+  }
+
   function setViewerZoom(value) {
-    const next = Math.min(6, Math.max(1, Number(value) || 1));
-    state.viewerZoom = Math.round(next * 100) / 100;
+    const image = document.querySelector(`#${APP_ID} .scg-lightbox.open .scg-viewer-image`);
+    const limit = Math.max(6, viewerOriginalZoom(image));
+    state.viewerZoom = Math.min(limit, Math.max(1, Number(value) || 1));
     if (state.viewerZoom === 1) {
       state.viewerPanX = 0;
       state.viewerPanY = 0;
@@ -5140,7 +5185,7 @@
     image.draggable = false;
     image.ondblclick = event => {
       event.preventDefault();
-      setViewerZoom(state.viewerZoom > 1 ? 1 : 2);
+      setViewerZoom(state.viewerZoom > 1 ? 1 : viewerOriginalZoom(image));
     };
     stage.addEventListener('wheel', event => {
       if (!image.isConnected) return;
@@ -5151,7 +5196,8 @@
     stage.onpointerdown = event => {
       if (event.button !== 0) return;
       gesture = { x: event.clientX, y: event.clientY, panX: state.viewerPanX, panY: state.viewerPanY, pointerType: event.pointerType };
-      stage.setPointerCapture?.(event.pointerId);
+      // Keep clicks targeted at the image so native double-clicks reach it.
+      event.target.setPointerCapture?.(event.pointerId);
       if (state.viewerZoom > 1) image.classList.add('dragging');
     };
     stage.onpointermove = event => {
@@ -5279,7 +5325,7 @@
             ${item.caption ? `<p class="scg-viewer-caption">${escapeHtml(item.caption)}</p>` : ''}
             <dl><div><dt>Resolution</dt><dd data-viewer-resolution>${escapeHtml(resolutionLabel)}</dd></div><div><dt>Posted by</dt><dd>${escapeHtml(item.author || 'Unknown')}</dd></div><div><dt>Location</dt><dd>${escapeHtml(viewerReplyLabel(item))}, page ${Number(item.pageNumber || 1)}</dd></div>${item.postedAt ? `<div><dt>Posted</dt><dd>${escapeHtml(new Date(Number(item.postedAt)).toLocaleString())}</dd></div>` : ''}<div><dt>Download</dt><dd>${escapeHtml(savedLabel)}</dd></div><div><dt>Collection</dt><dd>${items.length} filtered media items</dd></div></dl>
             <div class="scg-viewer-details-links"><a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener">${icon('external')}<span>Open source</span></a><a href="${escapeHtml(item.postUrl)}" target="_blank" rel="noopener">${icon('external')}<span>View reply</span></a></div>
-            <p class="scg-viewer-shortcuts"><b>Keys</b><br>← → previous / next · wheel or + − zoom · 0 fit<br>I details · F fullscreen · Space play or pause<br>D download · S select · Esc close</p>
+            <p class="scg-viewer-shortcuts"><b>Keys & gestures</b><br>Double-click original size / fit<br>← → previous / next · wheel or + − zoom · 0 fit<br>I details · F fullscreen · Space play or pause<br>D download · S select · Esc close</p>
           </aside>
           <button class="scg-nav scg-next" data-viewer-next aria-label="Next media">${icon('next')}</button>
         </div>

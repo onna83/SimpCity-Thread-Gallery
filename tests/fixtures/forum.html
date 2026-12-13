@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Forum redesign · synthetic preview</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#181818;color:#ddd;font:14px Arial,sans-serif}a{color:#87b6be;text-decoration:none}button,input,select{font:inherit}.p-header{border-bottom:1px solid #ffffff14;background:#191e23}.demo-nav{max-width:1560px;margin:auto;padding:18px 32px;display:flex;align-items:center;gap:26px;color:#a3b0ba}.demo-brand{font-size:20px;letter-spacing:-1px;color:#edf2f4;font-weight:800;margin-right:auto}.demo-brand span{color:#6cdacf}.p-body-inner{max-width:1180px;margin:auto;padding:20px}.p-breadcrumbs{padding:0;list-style:none;font-size:12px}.p-title-value{margin:18px 0 6px}.p-description{margin:0 0 20px}.block-outer{display:flex;justify-content:space-between;align-items:center;margin:16px 0}.pageNav{display:flex;gap:5px}.pageNav a,.demo-filter{padding:7px 11px;border:1px solid #43505a;border-radius:6px}.pageNav .current{background:#6cdacf;color:#082b28}.block-minorHeader{font:700 11px system-ui;letter-spacing:.12em;text-transform:uppercase;margin:28px 0 14px;color:#a3b0ba}.structItem{display:flex;border:1px solid #444;padding:8px;gap:12px}.structItem-cell--icon{width:60px}.structItem-cell--icon img{width:50px;height:50px}.structItem-cell--main{flex:1}.structItem-cell--meta{width:100px}.structItem-cell--latest{width:160px}.structItem-minor{font-size:12px}.structItem-parts{list-style:none;padding:0;margin:0}.structItem-parts li{display:inline}.structItem-parts li+li:before{content:' · '}.structItem-pageJump a{font-size:10px;margin-right:4px}.structItem-title .label{font-size:10px;background:#345b61;color:#d6f4f1;padding:2px 4px}.structItem-title .label.secondary{background:#444256;color:#ddd8fd}.pairs{margin:0}.pairs dt,.pairs dd{display:inline;margin:0}.pairs dt:after{content:': '}.structItem-latestDate{display:block}.structItem-latestUser{font-size:12px}.structItem-statuses{float:right}.test-result{white-space:pre-wrap}.demo-note{color:#a3b0ba;margin:32px 0;font-size:12px}
+.structItem-title a { color:#000 !important; }
+svg { fill:currentColor; }
+</style>
+<script>
+// Synthetic covers are inline SVGs. The fixture never requests forum/media URLs.
+const store = new Map();
+window.GM_getValue = key => store.get(key);
+window.GM_setValue = (key, value) => store.set(key, value);
+window.fixtureErrors = [];
+window.addEventListener('error', event => fixtureErrors.push(event.message));
+function cover(index) {
+  const colors = [['#144d54','#80b6a9'],['#382c58','#b6a0d4'],['#4a3e31','#d6ba8a'],['#173f50','#8db7d1'],['#4e303c','#d59ba9'],['#224a40','#9cbba0']][index % 6];
+  return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="700" height="460"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="${colors[0]}"/><stop offset="1" stop-color="${colors[1]}"/></linearGradient><pattern id="p" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" stroke="#fff" stroke-opacity=".07"/></pattern></defs><path fill="url(#g)" d="M0 0h700v460H0z"/><path fill="url(#p)" d="M0 0h700v460H0z"/><circle cx="530" cy="125" r="150" fill="#fff" opacity=".09"/><path d="M0 390 240 100 440 460H0Z" fill="#fff" opacity=".1"/><text x="36" y="400" font-family="sans-serif" font-size="14" letter-spacing="5" fill="#fff" opacity=".65">COLLECTION ${String(index + 1).padStart(2,'0')}</text></svg>`);
+}
+function rowHTML(index, title, author, replies, unread = true) {
+  return `<div class="structItem structItem--thread ${unread ? 'is-unread' : ''}" data-id="${index}"><div class="structItem-cell structItem-cell--icon" style="width:94px;height:55px"><div class="structItem-iconContainer"><a href="#thread-${index}" class="avatar dcThumbnail" style="width:75px;height:50px;border-radius:4px"><img style="background-image:url('${cover(index)}');background-size:cover;background-position:center;object-position:-99999px 99999px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAoMBgDTD2qgAAAAASUVORK5CYII=" alt="Synthetic abstract thread cover" loading="lazy"></a></div></div><div class="structItem-cell structItem-cell--main"><div class="structItem-title"><span class="label">Collection</span> <span class="label secondary">Art</span> <a href="https://example.invalid/threads/demo.${index}/">${title}</a></div><div class="structItem-minor"><ul class="structItem-parts"><li><a href="#author">${author}</a></li><li><time>Mar 12, 2026</time></li></ul><span class="structItem-pageJump"><a href="#p2">2</a><a href="#p3">3</a><a href="#p4">4</a></span></div></div><div class="structItem-cell structItem-cell--meta"><dl class="pairs"><dt>Replies</dt><dd>${replies}</dd></dl><dl class="pairs"><dt>Views</dt><dd>28K</dd></dl></div><div class="structItem-cell structItem-cell--latest"><a href="#latest"><time class="structItem-latestDate" data-time="1:30 PM" data-timestamp="${1792900000 + index * 3600}">Today at ${index + 1}:30 PM</time></a><div class="structItem-latestUser">by <a href="#user">studio_member</a></div></div><div class="structItem-cell structItem-cell--iconEnd">avatar</div></div>`;
+}
+</script>
+</head>
+<body>
+<header class="p-header"><nav class="demo-nav"><a class="demo-brand" href="#">SIMP<span>CITY</span> <small style="font-size:11px;letter-spacing:1px;margin-left:12px;color:#a3b0ba">COMMUNITY</small></a><a href="#">Forums</a><a href="#">What's new</a><a href="#">Watched</a></nav></header>
+<main class="p-body"><div class="p-body-inner"><ul class="p-breadcrumbs"><li><a href="#">Forums / Creative communities</a></li></ul><h1 class="p-title-value">Creator collections</h1><p class="p-description">A place for the latest collections, new discoveries and community favourites.</p>
+<div class="block-outer"><nav class="pageNav"><a class="current" href="#">1</a><a href="#">2</a><a href="#">3</a><a href="#">…</a><a href="#">12</a><a href="#">Next →</a></nav><a class="demo-filter" href="#">Watch forum</a></div>
+<section class="block"><div class="block-outer"><b>Threads</b><a class="demo-filter" id="native-filter" href="#">Forum Filters ▾</a></div><div class="block-container"><div class="block-body"><div class="structItemContainer">
+<h2 class="block-minorHeader">Pinned / Start here</h2><div class="structItemContainer-group structItemContainer-group--sticky" id="sticky"></div>
+<h2 class="block-minorHeader">Latest conversations</h2><div class="structItemContainer-group structItemContainer-group--normal" id="normal"></div>
+</div></div></div></section>
+<div class="block-outer"><nav class="pageNav"><a class="current" href="#">1</a><a href="#">2</a><a href="#">3</a><a href="#">Next →</a></nav></div><p class="demo-note">Synthetic preview. All covers, thread titles and usernames are fictional.</p></div></main>
+<script>
+document.querySelector('#sticky').innerHTML = rowHTML(9,'Community rules & collection guidelines','Community team','12',false);
+document.querySelector('#normal').innerHTML = [
+  [0,'The midnight collection','northstudio','128',true],
+  [1,'Chromatic stories / Volume two','violetroom','1.2K',true],
+  [2,'Golden hour — a new series','fieldnotes','76',false],
+  [3,'A study in blue','atelierblue','311',true],
+  [4,'Portraits & perspectives','roseworks','49',false],
+  [5,'Between the trees','fernarchive','235',true],
+].map(args => rowHTML(...args)).join('');
+</script>
+<script src="../../SimpCity-Forum-Redesign.user.js"></script>
+<script>
+if (new URLSearchParams(location.search).has('test')) (async () => {
+  const results = [];
+  const check = (condition, message) => { if (!condition) throw Error(message); results.push(message); };
+  const toolbar = document.getElementById('sc-forum-redesign');
+  const click = selector => toolbar.querySelector(selector).click();
+  const change = (selector, value) => { const node = toolbar.querySelector(selector); node.value = value; node.dispatchEvent(new Event('change',{bubbles:true})); };
+  const search = value => { const node = toolbar.querySelector('[data-search]'); node.value = value; node.dispatchEvent(new Event('input',{bubbles:true})); };
+  const visible = () => [...document.querySelectorAll('.structItem--thread')].filter(node => !node.hidden);
+  const titles = () => [...document.querySelectorAll('#normal .structItem--thread')].map(node => node.dataset.id);
+  try {
+    check(!!toolbar && document.querySelectorAll('.scfg-row').length === 7, 'Boots against XenForo-style markup');
+    check(document.documentElement.classList.contains('scfg-cards'), 'Default layout is thumbnail cards');
+    const preview = document.querySelector('#normal .structItem-cell--icon');
+    check(preview.getBoundingClientRect().height === 220 && preview.querySelector('a').getBoundingClientRect().height === 220, 'Preview overrides the native inline 75 by 50 sizing');
+    check(getComputedStyle(preview.querySelector('img')).backgroundImage.includes('data:image/svg'), 'Native background-image thumbnails are preserved');
+    check(getComputedStyle(document.querySelector('#normal .structItem-title a')).color === 'rgb(238, 241, 245)', 'Thread titles override native important colors for readable contrast');
+    check(document.documentElement.scrollWidth <= window.innerWidth, 'Card layout fits the viewport');
+    check(document.querySelector('#native-filter').getAttribute('href') === '#', 'Native forum controls remain intact');
+    const nativeRow = document.querySelector('[data-id="0"]');
+    let nativeClicks = 0;
+    nativeRow.addEventListener('click', () => nativeClicks++);
+    search('violetroom');
+    check(visible().length === 1 && visible()[0].dataset.id === '1', 'Search includes authors on this page');
+    search('missing term');
+    check(visible().length === 0 && !document.querySelector('.scfg-empty').hidden, 'Empty search shows recovery message');
+    click('[data-action="clear"]');
+    click('[data-action="unread"]');
+    check(visible().length === 4 && visible().every(node => node.classList.contains('is-unread')), 'Unread filter respects native unread state');
+    click('[data-action="unread"]');
+    change('[data-sort]','replies');
+    check(titles()[0] === '1', 'Reply sorting handles abbreviated counts');
+    check(document.querySelector('#sticky .structItem').dataset.id === '9', 'Pinned threads remain in their own group');
+    change('[data-sort]','latest');
+    check(titles()[0] === '5', 'Activity sorting uses timestamps');
+    nativeRow.click();
+    check(nativeClicks === 1, 'Sorting preserves existing native node event handlers');
+    change('[data-sort]','forum');
+    check(titles().join() === '0,1,2,3,4,5', 'Forum order can be restored exactly');
+    click('[data-layout="list"]');
+    check(document.documentElement.classList.contains('scfg-list'), 'List layout switches without rebuilding threads');
+    change('[data-size]','280');
+    check(document.querySelector('.scfg-listing').style.getPropertyValue('--sf-thumb') === '280px', 'Thumbnail size is adjustable');
+    click('[data-action="blur"]');
+    check(document.documentElement.classList.contains('scfg-blur'), 'Blur setting is applied');
+    change('[data-accent]','rose');
+    check(toolbar.dataset.accent === 'rose' && getComputedStyle(toolbar).getPropertyValue('--sf-accent').trim() === '#ff86a6', 'Gallery accent applies to the forum controls');
+    click('[data-action="theme"]');
+    check(document.documentElement.classList.contains('scfg-light'), 'Light theme is available');
+    check(getComputedStyle(toolbar).getPropertyValue('--sf-accent').trim() === '#af1f3d', 'Daylight uses the gallery accessible accent variant');
+    check([...toolbar.querySelectorAll('.scfg-header-actions button')].every(button => button.querySelector('svg') && getComputedStyle(button.querySelector('svg')).fill === 'none' && button.getAttribute('aria-label') && button.title), 'Stroke icons survive native styles and retain accessible names and tooltips');
+    const prefs = JSON.parse(store.get('sc-forum-redesign-settings-v1'));
+    check(prefs.layout === 'list' && prefs.blur && prefs.theme === 'light' && prefs.size === 280 && prefs.accent === 'rose', 'Display preferences persist in isolated storage');
+    search('missing');
+    change('[data-sort]','replies');
+    click('[data-action="enabled"]');
+    check(!document.documentElement.classList.contains('scfg-active') && visible().length === 7 && titles().join() === '0,1,2,3,4,5', 'Original view restores every row and native order');
+    click('[data-action="enabled"]');
+    search('');
+    document.querySelector('#normal').insertAdjacentHTML('beforeend', rowHTML(6,'New dynamic thread','newauthor','2000',true));
+    await new Promise(resolve => setTimeout(resolve, 180));
+    check(document.querySelector('[data-id="6"]').classList.contains('scfg-row') && titles()[0] === '6', 'Dynamically added rows are enhanced and sorted');
+    document.querySelector('[data-id="6"]').remove();
+    await new Promise(resolve => setTimeout(resolve, 180));
+    check(toolbar.querySelector('.scfg-status').textContent.startsWith('7 of 7'), 'Removed rows leave the index');
+    click('[data-layout="cards"]'); click('[data-action="blur"]'); click('[data-action="theme"]');
+    check(fixtureErrors.length === 0, 'No runtime errors');
+    const report = document.createElement('pre'); report.id = 'forum-test-results'; report.textContent = JSON.stringify({ok:true,results}); document.body.append(report);
+  } catch(error) {
+    const report = document.createElement('pre'); report.id = 'forum-test-results'; report.textContent = JSON.stringify({ok:false,results,error:error.message,errors:fixtureErrors}); document.body.append(report);
+  }
+})();
+</script>
+</body></html>
